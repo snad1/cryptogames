@@ -182,9 +182,9 @@ def test_analytics_blocks(seeded_db, capsys, wide_console):
 
 def test_analytics_by_game_and_strategy_totals(seeded_db):
     games = go._analytics_by_game()
-    assert [(g["key"], g["sessions"], g["bets"]) for g in games] == [("dice", 3, 60)]
+    assert [(g["game"], g["sessions"], g["bets"]) for g in games] == [("dice", 3, 60)]
     assert games[0]["profit"] == pytest.approx(0.003)
-    strats = [r["key"] for r in go._analytics_by_strategy()]
+    strats = [r["strategy"] for r in go._analytics_by_strategy()]
     assert strats == ["Martingale", "CryptoRider", "Flat"]  # profit DESC
 
 
@@ -193,7 +193,7 @@ def test_analytics_null_game_reads_as_dice(seeded_db):
     conn.execute("UPDATE sessions SET game=NULL WHERE id=1")
     conn.commit()
     conn.close()
-    assert [g["key"] for g in go._analytics_by_game()] == ["dice"]
+    assert [g["game"] for g in go._analytics_by_game()] == ["dice"]
 
 
 def test_analytics_top_sessions_order(seeded_db):
@@ -205,7 +205,7 @@ def test_analytics_top_sessions_order(seeded_db):
 
 def test_analytics_by_lane_totals(seeded_db, capsys, wide_console):
     rows = go._analytics_by_lane()
-    assert [(r["key"], r["sessions"], r["bets"]) for r in rows] == \
+    assert [(r["lane"], r["sessions"], r["bets"]) for r in rows] == \
         [("Lane 1", 2, 30), ("Lane 2", 1, 30)]
     go.cmd_analytics()
     assert "By lane" in _out(capsys)
@@ -271,7 +271,7 @@ def test_main_dispatches_analytics_with_window_and_lane(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["cryptogames.py", "--analytics", "--since",
                                       "2026-11-13 14:00", "--lane", "2"])
     go.main()
-    assert seen == {"since": "2026-11-13 14:00", "until": None, "lane": 2}
+    assert seen == {"since": "2026-11-13 14:00", "until": None, "lane": 2, "as_json": False}
 
 
 def test_main_dispatches_stats_lane(monkeypatch):

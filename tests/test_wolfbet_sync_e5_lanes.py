@@ -124,7 +124,7 @@ def test_main_bad_lane_exits_2(monkeypatch, capsys):
 def test_status_with_lane_reads_lane_state_file(monkeypatch):
     lane_state = cg.lane_path(cg.STATE_PATH, 2)
     seen = []
-    monkeypatch.setattr(cg, "cmd_status", lambda: seen.append(cg.STATE_PATH))
+    monkeypatch.setattr(cg, "cmd_status", lambda as_json=False: seen.append(cg.STATE_PATH))
     monkeypatch.setattr(sys, "argv", ["cryptogames.py", "--status", "--lane", "2"])
     cg.main()
     assert seen == [lane_state]
