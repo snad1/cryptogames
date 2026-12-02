@@ -1,5 +1,11 @@
 # Changelog
 
+## CLI v1.23.0, cgctl 1.8 - a refused key stays down (2026-12-02)
+
+- When CryptoGames does not know the API key at start (HTTP 404 `API key not found`), cryptogames says `Login refused: CryptoGames does not know this API key. Rotate it (cgctl key rotate default) and start again.` and exits 78. The units list 78 in `RestartPreventExitStatus`, so the lane stays down instead of restarting every 10 s; start it again after rotating the key. Any other failure (an unknown coin, a server error, the network) still exits 1 and is retried.
+- `install.sh` writes the line into `cryptogames.service` and the lane template, `cgctl` writes it into the lane template, and `cgctl update` adds it once to units installed before.
+- `cgctl benchmark --yes` no longer passes `--yes` to the bot, which refused it; the benchmark places no bets, so there is nothing to confirm.
+
 ## CLI v1.22.0 - vault keys as JSON (2026-12-02)
 
 The dashboard's Keys page reads and writes cryptogames' vault through the same documents as WolfBet's. Without `--json` the key commands print exactly what they printed before (snapshots taken before the change still match).
