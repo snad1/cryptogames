@@ -172,7 +172,8 @@ def test_schema_defaults_and_lanes(env, capsys):
     assert doc["lanes"] == {"count": {"min": 1, "max": go.lanes_max(_CONFIG)},
                             "split": {"choices": ["none", "budget", "bet", "both"]},
                             "override_lanes": {"min": 2, "max": go.LANE_ID_MAX},
-                            "unset_values": ["default", "unset", "inherit"]}
+                            "unset_values": ["default", "unset", "inherit"],
+                            "presets": {"name_pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"}}
 
 
 def _dry(env, capsys, *pairs):
@@ -400,3 +401,9 @@ def test_cli_flag_combinations(env):
     assert r.returncode == 2 and r.stdout == ""
     r = _cli("--json", "--list-presets")
     assert r.returncode == 2 and "--json works with --status" in r.stderr
+
+
+def test_a_config_change_reaches_lane_2_while_lane_1_is_down(env):
+    os.remove(go.PID_PATH)
+    assert go.cmd_config_set(["maxloss=0.01"]) == 0
+    assert (LANE2_PID, signal.SIGHUP) in env["kills"]
