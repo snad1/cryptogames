@@ -1,6 +1,6 @@
 # CryptoGames AutoBot v1.13.0 + Telegram Bot v1.10.1
 
-High-speed auto-betting engine for crypto.games Dice with a live dashboard, Telegram bot, and web admin panel. Runs on any server or local machine — leave it running and manage via CLI, Telegram, or browser.
+High-speed auto-betting engine for crypto.games Dice with a live dashboard, and Telegram bot; the casino dashboard is its web interface. Runs on any server or local machine — leave it running and manage via CLI, Telegram, or browser.
 
 ---
 
@@ -21,13 +21,6 @@ cryptogames/
 │   ├── formatter.py    Telegram message formatting
 │   ├── config.py       Env-based configuration
 │   └── strategy.py     Re-exports from core/
-├── web/                FastAPI admin dashboard
-│   ├── app.py          FastAPI factory
-│   ├── auth.py         JWT auth, roles (admin/user)
-│   ├── database.py     Web DB schema (users, audit log)
-│   ├── bot_db.py       Bridge to bot SQLite
-│   ├── services.py     Systemd service control
-│   └── routes/         API, admin, user, auth, WebSocket routes
 ├── install.sh          Server installer (systemd, cgctl, venv)
 ├── .env.example        Environment variable template
 └── requirements.txt    Python dependencies (includes casino-shared)
@@ -43,7 +36,7 @@ Both the CLI bot and Telegram bot import shared logic from `core/` — change on
 |---|---|
 | **Pure ANSI TUI** | Direct ANSI rendering, fits any terminal, refreshes 2x/sec |
 | **Telegram bot** | Full control via Telegram — start/stop/pause/status/config |
-| **Web dashboard** | FastAPI admin panel with JWT auth, CSV export, WebSocket live updates |
+| **Web dashboard** | The casino dashboard; `/web` in Telegram sends a one-use sign-in link |
 | **8 betting strategies** | Flat, Martingale, Anti-Martingale, D'Alembert, Paroli, CryptoRider, Delay Martingale, Rule-Based |
 | **21 rule actions** | Full action set: bet amount, win chance, payout multiplier, switch, stop, reset |
 | **15 currencies** | BTC, ETH, USDT, XRP, BNB, SOL, USDC, DOGE, SHIB, LTC, BCH, PEPE, ETC, POL, PLAY |
@@ -131,10 +124,7 @@ cgctl tg start          # Start Telegram bot
 cgctl tg stop           # Stop Telegram bot
 cgctl tg logs           # Stream Telegram bot logs
 
-cgctl web install       # Install web dashboard
-cgctl web start         # Start web dashboard
-cgctl web stop          # Stop web dashboard
-cgctl web logs          # Stream web dashboard logs
+cgctl web remove        # Delete a leftover old-web unit (its data folder stays)
 
 cgctl start-all         # Start all services
 cgctl stop-all          # Stop all services
@@ -182,7 +172,7 @@ The Telegram bot provides full betting control from your phone. Each Telegram us
 | `/presets` | List presets |
 | `/savepreset <name>` | Save current config |
 | `/loadpreset <name>` | Load a preset |
-| `/web` | Open web dashboard |
+| `/web` | Dashboard sign-in link (one use, 5 minutes) |
 | `/benchmark` | Test API response speed |
 | `/cleanup [days]` | Purge old bet records (default 3 days), keep session stats |
 | `/delsession <id>` | Delete a specific session and its bets |
@@ -205,7 +195,8 @@ The Telegram bot provides full betting control from your phone. Each Telegram us
 | `CRYPTOGAMES_LOG_DIR` | `~/.cryptogames_logs` | Log directory |
 | `CRYPTOGAMES_TG_TOKEN` | *(none)* | Telegram bot token |
 | `CRYPTOGAMES_TG_DATA` | `~/.cryptogames_tg` | Per-user Telegram data dir |
-| `CRYPTOGAMES_WEB_SECRET_KEY` | *(none)* | JWT secret for web dashboard |
+| `CRYPTOGAMES_DASHBOARD_URL` | *(none)* | Dashboard address for `/web` links |
+| `CRYPTOGAMES_TG_DASHBOARD_SECRET` | *(none)* | The dashboard's `tg_login_secret` (32+ bytes); no `/web` link without it |
 
 ---
 

@@ -24,8 +24,6 @@ for _p in (_ROOT, _CASINO):
 _SANDBOX_HOME = tempfile.mkdtemp(prefix="cryptogames_home_")
 os.environ["HOME"] = _SANDBOX_HOME
 os.environ["APP_ENV"] = "testing"
-os.environ.setdefault("CRYPTOGAMES_WEB_SECRET_KEY", "test-secret-key-for-the-suite-12345678")
-os.environ.setdefault("CRYPTOGAMES_WEB_ADMIN_PASS", "test-admin-pass-1234")
 os.environ.pop("CRYPTOGAMES_API_BASE", None)
 os.environ["CRYPTOGAMES_TG_DATA"] = os.path.join(_SANDBOX_HOME, "tg")
 os.environ["CRYPTOGAMES_LOG_DIR"] = os.path.join(_SANDBOX_HOME, "logs")
