@@ -212,7 +212,7 @@ LOG_DIR      = os.environ.get("CRYPTOGAMES_LOG_DIR",      os.path.expanduser("~/
 DRAIN_PATH   = os.environ.get("CRYPTOGAMES_DRAIN_PATH", os.path.expanduser("~/.cryptogames_autobot.drain"))
 PAUSE_PATH   = os.environ.get("CRYPTOGAMES_PAUSE_PATH", os.path.expanduser("~/.cryptogames_autobot.paused"))
 CTL_PATH     = os.environ.get("CRYPTOGAMES_CGCTL", os.path.expanduser("~/.local/bin/cgctl"))
-VERSION      = "1.27.0"
+VERSION      = "1.27.1"
 APP_ENV      = os.environ.get("APP_ENV", "production")
 
 # ── Daily rotating logger ──
@@ -964,6 +964,7 @@ class BotState:
         self.max_backoff     = 30.0
         self.consecutive_errors = 0
         self._insufficient_balance = False
+        self.refused_run = 0  # bets CryptoGames refused in a row (see REFUSED_STOP)
 
         # ── performance ──
         self.bets_per_minute = 0.0
@@ -1764,6 +1765,39 @@ def api_get_user_stats(coin: str = None) -> dict:
     r.raise_for_status()
     return r.json()
 
+# A bet CryptoGames answers but refuses (amount, game rules) is refused again on every retry;
+# after this many in a row the lane stops and shows why instead of retrying forever.
+REFUSED_STOP = 5
+
+
+def _refuse(amount: float, message: str) -> None:
+    """Record a bet CryptoGames refused, naming the amount sent. Caller holds state.lock."""
+    state.last_error = (f"CryptoGames refused the bet ({amount:.8f} {state.currency.upper()}): "
+                        f"{str(message).strip().rstrip('.')[:120]}")
+    state.refused_run += 1
+
+
+def _error_message(r) -> str:
+    """The message in an error reply's JSON body, else its text."""
+    try:
+        body = r.json()
+    except ValueError:
+        return (r.text or "")[:120]
+    if isinstance(body, dict):
+        for key in ("error", "Error", "Message", "message"):
+            value = body.get(key)
+            if isinstance(value, dict):
+                value = value.get("message")
+            if value:
+                return str(value)
+    return str(body)[:120]
+
+
+def _refused_out() -> bool:
+    """True when the run of refusals says to stop the lane."""
+    return state.refused_run >= REFUSED_STOP
+
+
 def api_place_bet(amount: float) -> dict | None:
     """Place a dice bet on CryptoGames.
 
@@ -1803,19 +1837,22 @@ def api_place_bet(amount: float) -> dict | None:
                         state.last_error = "Insufficient balance"
                         state._insufficient_balance = True
                     return None
+                logger.error("Bet refused (%.8f %s): %s", amount, state.currency,
+                             _redact(str(err_msg)[:200]))
                 with state.lock:
-                    state.last_error = _redact(f"API error: {str(err_msg)[:120]}")
+                    _refuse(amount, _redact(str(err_msg)))
                 return None
             # Regenerate client seed for next bet
             state.client_seed = _gen_client_seed()
             logger.debug("BET OK  roll=%s profit=%s",
                          data.get("Roll"), data.get("Profit"))
             return data
-        elif r.status_code == 422:
+        elif r.status_code in (400, 422):
             body = r.text[:500]
-            logger.warning("BET REJECTED 422: %s", body)
+            logger.warning("BET REJECTED %d (%.8f %s): %s", r.status_code, amount,
+                           state.currency, _redact(body))
             with state.lock:
-                state.last_error = _redact(f"Rejected: {r.text[:120]}")
+                _refuse(amount, _redact(_error_message(r)))
         elif r.status_code == 429:
             logger.warning("RATE LIMIT 429: backing off")
             with state.lock:
@@ -2505,6 +2542,11 @@ def betting_loop():
                 state.status = "STOPPED: Insufficient balance"
                 _db_save_session()
                 break
+            if _refused_out():
+                state.running = False
+                state.status = f"STOPPED: {state.last_error}"
+                _db_save_session()
+                break
             # exponential backoff on consecutive errors
             with state.lock:
                 state.consecutive_errors += 1
@@ -2525,6 +2567,7 @@ def betting_loop():
         with state.lock:
             # reset backoff on success
             state.consecutive_errors = 0
+            state.refused_run = 0
             state.backoff_delay      = 1.0
 
             bet_state = _record_bet_outcome(amount_used, raw_profit, new_balance)
